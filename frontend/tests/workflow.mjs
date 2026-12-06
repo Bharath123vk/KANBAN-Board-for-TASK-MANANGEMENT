@@ -1,0 +1,77 @@
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {db} from '../../backend/src/db/client.js';
+
+const origin=process.env.TASKFLOW_TEST_ORIGIN || 'http://127.0.0.1:5173';
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});
+ const email='ui-'+randomUUID()+'@example.test';
+ const context=await browser.newContext({viewport:{width:1300,height:850}});
+ const page=await context.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ page.setDefaultTimeout(10000);
+ try{
+ await page.goto(origin+'/register');
+ await page.getByLabel('Email address').fill(email);
+ await page.locator('input[name=password]').fill('TaskFlow-Test-Password');
+ await page.getByRole('button',{name:'Create account'}).click();
+ await page.locator('.welcome').getByRole('button',{name:'New workspace'}).click();
+ await page.getByLabel('Workspace name').fill('Browser verification');
+ await page.getByRole('dialog').getByRole('button',{name:'Create workspace'}).click();
+ await page.getByRole('button',{name:'New task',exact:true}).click();
+ await page.getByLabel('Task title').fill('Review release');
+ await page.getByRole('textbox',{name:'Description'}).fill('Release notes');
+ await page.getByLabel('Priority',{exact:true}).selectOption('High');
+ await page.getByLabel('Assignee',{exact:true}).selectOption({label:email});
+ await page.getByLabel('Due date').fill('2025-01-01');
+ await page.getByRole('button',{name:'Create task',exact:true}).click();
+ await page.getByRole('button',{name:'Review release',exact:true}).click();
+ await page.getByLabel('New subtask').fill('Publish changelog');
+ await page.getByRole('button',{name:'Add subtask'}).click();
+ await page.getByLabel('Publish changelog',{exact:true}).click();
+ await page.locator('.check-row input:checked').waitFor();
+ await page.getByLabel('Comment',{exact:true}).fill('Ready to ship');
+ await page.getByRole('button',{name:'Post comment'}).click();
+ await page.getByText('Ready to ship',{exact:true}).waitFor();
+ await page.getByLabel('Close dialog').click();
+ const peer=await page.context().newPage();
+ await peer.goto(page.url());
+ // Session storage belongs to each tab.
+ await peer.evaluate(token=>sessionStorage.setItem('kanban.token',token),await page.evaluate(()=>sessionStorage.getItem('kanban.token')));
+ await peer.goto(page.url());
+ await peer.getByRole('button',{name:'Review release',exact:true}).waitFor();
+ const handle=page.getByRole('button',{name:'Drag Review release'});
+ await handle.focus();await page.keyboard.press('Space');await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);
+ const put=page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/api/tasks/'));
+ await page.keyboard.press('Space');
+ assert.equal((await put).status(),200);
+ await peer.locator('.column.Processing .card-title').waitFor();
+ await page.reload();await page.locator('.column.Processing .card-title').waitFor();
+ // Abort one move after dispatch to exercise rollback without creating synthetic tasks.
+ await page.route('**/api/tasks/*',route=>route.request().method()==='PUT'?route.abort('failed'):route.continue());
+ await page.getByRole('button',{name:'Drag Review release'}).focus();
+ await page.keyboard.press('Space');await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);await page.keyboard.press('Space');
+ await page.getByText('Connection failed. Please try again.',{exact:true}).waitFor();
+ await page.locator('.column.Processing .card-title').waitFor();
+ assert.equal(await page.locator('.column.Done .card-title').count(),0);
+ await page.unroute('**/api/tasks/*');
+ await page.getByLabel('Priority filter').selectOption('Low');assert.equal(await page.locator('.task-card').count(),0);
+ await page.getByLabel('Priority filter').selectOption('All');
+ await page.getByLabel('Search tasks').fill('nomatch');assert.equal(await page.locator('.task-card').count(),0);
+ await page.getByLabel('Search tasks').fill('');
+ await page.getByRole('link',{name:'Analytics'}).click();await page.locator('.recharts-wrapper').first().waitFor();
+ await page.getByRole('link',{name:'Members'}).click();await page.getByText(email+' · Admin').waitFor();
+ await page.setViewportSize({width:390,height:844});await page.getByLabel('Open navigation').click();
+ await page.getByRole('link',{name:'Task board'}).click();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.getByRole('button',{name:'Review release',exact:true}).click();
+ await page.getByRole('button',{name:'Delete task'}).click();
+ await page.getByRole('button',{name:'Confirm deletion'}).click();
+ await page.locator('.task-card').waitFor({state:'hidden'});
+ await peer.locator('.task-card').waitFor({state:'hidden'});
+ assert.deepEqual(errors,[]);
+ console.log('TaskFlow browser flows passed');
+ }finally{
+ await browser.close();
+ await db.workspace.deleteMany({where:{owner:{email}}});await db.user.deleteMany({where:{email}});await db.$disconnect();
+ }
