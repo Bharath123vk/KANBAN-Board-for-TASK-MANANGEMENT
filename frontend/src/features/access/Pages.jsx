@@ -280,7 +280,7 @@ function WorkspaceShell() {
               <MemberPanel workspace={selected} />
             ) : view === "analytics" ? (
               <Suspense fallback={<p>Loading analytics…</p>}>
-                <Analytics members={members.currentData || []} />
+                <Analytics workspaceId={selected.id} />
               </Suspense>
             ) : (
               <Suspense fallback={<p>Loading board…</p>}>

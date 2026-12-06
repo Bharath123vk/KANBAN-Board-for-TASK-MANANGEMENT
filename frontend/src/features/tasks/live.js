@@ -71,6 +71,9 @@ export const subscribeWorkspace =
     let controller;
     dispatch(actions.opened(workspaceId));
 
+    function refreshAnalytics() {
+      dispatch(access.util.invalidateTags([{ type: "Analytics", id: workspaceId }]));
+    }
     function clear() {
       generation++;
       clearTimeout(timer);
@@ -108,6 +111,7 @@ export const subscribeWorkspace =
             revision: Number(response.headers["x-workspace-revision"]),
           }),
         );
+        refreshAnalytics();
         syncing = false;
         const buffered = pending;
         pending = [];
@@ -131,7 +135,10 @@ export const subscribeWorkspace =
       if (syncing || item.event.revision !== revision + 1) {
         pending.push(item);
         if (!syncing) snapshot();
-      } else dispatch(actions.changed(item));
+      } else {
+        dispatch(actions.changed(item));
+        refreshAnalytics();
+      }
     }
     function join() {
       const current = generation;

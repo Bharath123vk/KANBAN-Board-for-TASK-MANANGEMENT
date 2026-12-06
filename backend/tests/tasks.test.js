@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/client.js';
+import { workspaceAnalytics } from '../src/services/analytics.js';
 import { env } from '../src/config/env.js';
 
 test('task HTTP API against PostgreSQL', async t => {
@@ -45,6 +46,50 @@ test('task HTTP API against PostgreSQL', async t => {
       assert.deepEqual(column.map(row => row.order), column.map((_, index) => index));
     }
   }
+
+  await t.test('analytics requires membership and returns isolated UTC metrics and chart series', async () => {
+    const b = await board();
+    const foreign = await board();
+    await foreign.create({ title: 'Other workspace', status: 'Done' });
+    const path = '/workspaces/' + b.id + '/analytics';
+    await request('GET', path, undefined, 401, null);
+    await request('GET', path, undefined, 403, outsider);
+    assert.deepEqual(await request('GET', path, undefined, 200, owner), {
+      totalTasks: 0, completedTasks: 0, pendingTasks: 0, inProgressTasks: 0,
+      overdueTasks: 0, completionPercentage: 0, tasksCompletedOverTime: [], tasksByAssignee: []
+    });
+    const past = '2000-01-01T00:00:00Z';
+    for (const [order, completedAt] of [
+      '2020-01-02T01:30:00+02:00', '2020-01-01T23:59:59Z', '2020-01-02T00:00:00Z'
+    ].entries()) {
+      await db.task.create({ data: {
+        workspaceId: b.id, title: 'Completed', status: 'Done', order,
+        assigneeId: member.id, dueDate: past, completedAt
+      } });
+    }
+    const pending = await b.create({ title: 'Late', dueDate: past });
+    await b.create({ title: 'Future', status: 'Processing', dueDate: '2100-01-01T00:00:00Z' });
+    await b.create({ title: 'No deadline' });
+    await b.create({ title: 'Also late', status: 'Processing', dueDate: past });
+    const metrics = await request('GET', path);
+    assert.deepEqual(metrics, {
+      totalTasks: 7, completedTasks: 3, pendingTasks: 2, inProgressTasks: 2,
+      overdueTasks: 2, completionPercentage: 300 / 7,
+      tasksCompletedOverTime: [{ date: '2020-01-01', completed: 2 }, { date: '2020-01-02', completed: 1 }],
+      tasksByAssignee: [{ assigneeId: member.id, name: 'member@' + domain, count: 3 },
+        { assigneeId: null, name: 'Unassigned', count: 4 }]
+    });
+    await db.$transaction(async tx => {
+      await tx.$executeRaw`UPDATE "Task" SET "dueDate" = date_trunc('milliseconds', CURRENT_TIMESTAMP) WHERE id = ${pending.id}::uuid`;
+      assert.equal((await workspaceAnalytics(tx, b)).overdueTasks, 1);
+    });
+    const [done] = (await b.list()).filter(task => task.status === 'Done');
+    await update(done, { status: 'Pending' });
+    assert.equal((await request('GET', path)).tasksCompletedOverTime[0].completed, 1);
+    const recompleted = await update(done, { status: 'Done' });
+    assert.deepEqual((await request('GET', path)).tasksCompletedOverTime.at(-1),
+      { date: recompleted.completedAt.slice(0, 10), completed: 1 });
+  });
 
   await t.test('CRUD, rich text, assignees, completion transitions, subtasks and authored comments', async () => {
     const b = await board();

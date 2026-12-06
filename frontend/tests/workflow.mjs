@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {db} from '../../backend/src/db/client.js';
 
 const origin=process.env.TASKFLOW_TEST_ORIGIN || 'http://127.0.0.1:5173';
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE});
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:JSON.parse(process.env.CHROMIUM_ARGS || "[]")});
  const email='ui-'+randomUUID()+'@example.test';
  const context=await browser.newContext({viewport:{width:1300,height:850}});
  const page=await context.newPage();
@@ -60,6 +60,13 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
  await page.getByLabel('Search tasks').fill('nomatch');assert.equal(await page.locator('.task-card').count(),0);
  await page.getByLabel('Search tasks').fill('');
  await page.getByRole('link',{name:'Analytics'}).click();await page.locator('.recharts-wrapper').first().waitFor();
+ await peer.getByRole('button',{name:'Drag Review release'}).focus();
+ await peer.keyboard.press('Space');await peer.keyboard.press('ArrowRight');await peer.waitForTimeout(350);await peer.keyboard.press('Space');
+ await page.locator('progress[value="100"]').waitFor({timeout:8000});
+ await page.locator('.recharts-wrapper').nth(1).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+ await page.setViewportSize({width:1300,height:850});
  await page.getByRole('link',{name:'Members'}).click();await page.getByText(email+' · Admin').waitFor();
  await page.setViewportSize({width:390,height:844});await page.getByLabel('Open navigation').click();
  await page.getByRole('link',{name:'Task board'}).click();

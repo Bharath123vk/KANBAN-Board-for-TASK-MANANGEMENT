@@ -25,10 +25,14 @@ export const access = createApi({
     if (result.error?.status === 401 && token && token === api.getState().auth.token) api.dispatch(signedOut());
     return result;
   },
-  tagTypes: ['Workspace', 'Invitation'],
+  tagTypes: ['Workspace', 'Invitation', 'Analytics'],
   endpoints: build => ({
     session: build.mutation({ query: ({ mode, ...body }) => ({ url: '/auth/' + mode, method: 'POST', body }) }),
     workspaces: build.query({ query: () => '/workspaces', providesTags: ['Workspace'] }),
+    analytics: build.query({
+      query: id => '/workspaces/' + id + '/analytics',
+      providesTags: (_data, _error, id) => [{ type: 'Analytics', id }]
+    }),
     members: build.query({ query: id => '/workspaces/' + id + '/members', providesTags: ['Workspace'] }),
     invitations: build.query({ query: () => '/invitations', providesTags: ['Invitation'] }),
     create: build.mutation({ query: name => ({ url: '/workspaces', method: 'POST', body: { name } }), invalidatesTags: ['Workspace'] }),
