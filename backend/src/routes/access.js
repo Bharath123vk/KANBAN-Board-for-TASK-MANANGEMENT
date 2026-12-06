@@ -7,7 +7,6 @@ import { validate, registerBody, loginBody, invitationBody, workspaceBody, roleB
 
 export function accessRouter(db) {
   const router = Router();
-  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   router.post('/auth/register', validate(registerBody), async (req, res) => res.status(201).json(await register(db, req.input)));
   router.post('/auth/login', validate(loginBody), async (req, res) => res.json(await login(db, req.input)));
   router.use(['/workspaces', '/invitations'], authenticate(db));

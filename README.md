@@ -43,3 +43,19 @@ Create a workspace to become its Admin. Use the workspace links to switch betwee
 | PATCH /api/workspaces/:id/members/:userId, DELETE /api/workspaces/:id/members/:userId | Admin. Set role using {role} or remove membership and clear workspace task assignments. |
 
 Invalid input returns 400, missing or invalid authentication returns 401, and insufficient workspace access returns 403. Missing resources return 404. Conflicts such as duplicate normalized emails, active invitations or attempts to demote the owner return 409. Workspace authorization reads the current membership in PostgreSQL on each request. Membership and invitation mutations use a workspace row lock to serialize them with permission checks.
+
+## Task API
+
+Workspace Admins and Members can use all task endpoints with a bearer token. The workspace task list returns a JSON array sorted by status and zero-based order. Its X-Workspace-Revision header identifies the snapshot.
+
+| Endpoint | Behavior |
+|---|---|
+| GET, POST /api/workspaces/:id/tasks | List tasks or create one. Creation requires title and defaults to Pending, Medium priority and the end of the column. |
+| GET, PUT, DELETE /api/tasks/:id | Read details with subtasks and comments, partially update task fields, or delete the task and its children. |
+| POST /api/tasks/:id/subtasks | Create a checklist item with title and optional isCompleted. |
+| PUT, DELETE /api/subtasks/:id | Update title or isCompleted, or delete the item. |
+| GET, POST /api/tasks/:id/comments | List the discussion in chronological order or add a plain-text comment with content. Its author comes from the bearer session. |
+
+Task fields accepted on create and update are title, description (allowlisted HTML), priority (Low, Medium, High), dueDate, assigneeId, status and order. Dates accept ISO timestamps with offsets or a UTC calendar date. Set dueDate or assigneeId to null to clear it. An assignee must belong to the workspace.
+
+To persist a drop, PUT the destination status and integer order to the task URL. The index refers to the destination after removing the moving card. A status change without an order appends, and a details-only edit preserves position. Out-of-range positions return 400. The server locks the workspace row, shifts the affected range and commits the final order atomically. Entering Done records completedAt. Edits within Done preserve it and reopening clears it.
