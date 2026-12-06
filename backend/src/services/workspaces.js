@@ -81,7 +81,7 @@ export async function revoke(tx, { id }, invitationId) {
 export async function manageMember(tx, { id, ownerId }, userId, role) {
   const where = memberKey(id, userId);
   if (!await tx.workspaceMember.findUnique({ where })) throw missing();
-  if (userId === ownerId && role !== 'Admin') throw conflict('Workspace owner must remain an Admin');
+  if (userId.toLowerCase() === ownerId && role !== 'Admin') throw conflict('Workspace owner must remain an Admin');
   if (role) return tx.workspaceMember.update({ where, data: { role }, include: memberView });
   const result = await tx.task.updateMany({ where: { workspaceId: id, assigneeId: userId }, data: { assigneeId: null } });
   if (result.count) await tx.workspace.update({ where: { id }, data: { revision: { increment: 1 } } });

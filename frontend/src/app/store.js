@@ -1,3 +1,4 @@
+import { liveReducer } from '../features/tasks/live';
 import { configureStore, createAsyncThunk, createSlice, createListenerMiddleware } from '@reduxjs/toolkit';
 import { access, authReducer, signedIn, signedOut } from '../features/access/state';
 import axios from 'axios';
@@ -22,6 +23,6 @@ listener.startListening({ actionCreator: signedOut, effect: (_action, api) => {
   api.dispatch(access.util.resetApiState());
 } });
 export const store = configureStore({
-  reducer: { health: health.reducer, auth: authReducer, [access.reducerPath]: access.reducer },
+  reducer: { liveTasks: liveReducer, health: health.reducer, auth: authReducer, [access.reducerPath]: access.reducer },
   middleware: defaults => defaults().prepend(listener.middleware).concat(access.middleware)
 });

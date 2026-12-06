@@ -59,3 +59,18 @@ Workspace Admins and Members can use all task endpoints with a bearer token. The
 Task fields accepted on create and update are title, description (allowlisted HTML), priority (Low, Medium, High), dueDate, assigneeId, status and order. Dates accept ISO timestamps with offsets or a UTC calendar date. Set dueDate or assigneeId to null to clear it. An assignee must belong to the workspace.
 
 To persist a drop, PUT the destination status and integer order to the task URL. The index refers to the destination after removing the moving card. A status change without an order appends, and a details-only edit preserves position. Out-of-range positions return 400. The server locks the workspace row, shifts the affected range and commits the final order atomically. Entering Done records completedAt. Edits within Done preserve it and reopening clears it.
+
+## Live workspace subscriptions
+
+Connect Socket.io to the application origin using handshake auth.token or an Authorization Bearer header. Emit join_workspace with {workspaceId} and wait for its acknowledgement before fetching the task list. A successful acknowledgement contains {ok:true,workspaceId}. A rejected subscription contains {ok:false,status,message}. Use leave_workspace with the same payload to unsubscribe. An invalid or expired token raises connect_error during authentication.
+
+| Server event | Payload and handling |
+|---|---|
+| task_created, task_updated | Persisted task fields, workspaceId, revision and changedPositions. Checklist and discussion writes send task_updated with the current subtasks and comments on the parent task. |
+| task_deleted | Deleted task id, workspaceId, revision and changedPositions. Remove the task locally. |
+| workspace_removed | Membership ended. Clear local workspace state. |
+| workspace_changed | Refresh workspace membership and the board snapshot after a member is removed. |
+
+Apply each changedPositions entry (id, status, order) together with the primary change. Revisions increase per workspace. The browser buffers events during snapshot loading, ignores duplicate revisions and fetches a fresh snapshot after a gap or reconnection. When a connection drops, Socket.io releases its rooms. Reconnecting clients authenticate and join again. Expired sessions must sign in again.
+
+The server targets a single Node process. It serializes workspace subscription changes, membership removal and publication in that process. PostgreSQL commits the entire mutation before the server publishes its event. Recovery uses the database snapshot, so a server restart does not require an event history.

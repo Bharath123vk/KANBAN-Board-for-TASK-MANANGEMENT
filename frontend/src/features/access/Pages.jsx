@@ -1,3 +1,4 @@
+import { LiveTasks } from '../tasks/LiveTasks';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import { access, signedIn, signedOut } from './state';
@@ -78,6 +79,7 @@ function Workspaces() {
     {list.isLoading && <p>Loading workspaces…</p>}
     {list.data?.length === 0 && <p>You have no workspaces yet.</p>}
     <nav aria-label="Workspaces">{list.data?.map(w => <Link key={w.id} to={'/workspaces/'+w.id}>{w.name}</Link>)}</nav>
+    {selected && <LiveTasks key={selected.id} workspaceId={selected.id} />}
     {selected && <MemberPanel key={id} workspace={selected} />}
     {id && list.isSuccess && !list.isFetching && !selected && <p>Workspace unavailable.</p>}
     {!!inbox.data?.length && <section><h2>Your invitations</h2>{inbox.data.map(item => <p key={item.id}>{item.workspace?.name ?? item.workspaceId} · {item.role}

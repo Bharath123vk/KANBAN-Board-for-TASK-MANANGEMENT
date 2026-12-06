@@ -23,6 +23,6 @@ export function accessRouter(db) {
   router.patch('/workspaces/:id/members/:userId', validate(roleBody, ['id','userId']),
     scoped(db, (tx, scope, body, params) => ws.manageMember(tx, scope, params.userId, body.role), { admin: true }));
   router.delete('/workspaces/:id/members/:userId', validate(undefined, ['id','userId']),
-    scoped(db, (tx, scope, _body, params) => ws.manageMember(tx, scope, params.userId), { admin: true, status: 204 }));
+    scoped(db, (tx, scope, _body, params) => ws.manageMember(tx, scope, params.userId), { admin: true, status: 204, removeMember: true }));
   return router;
 }
