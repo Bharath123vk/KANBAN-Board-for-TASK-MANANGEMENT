@@ -51,7 +51,7 @@ All paths below are relative to /api. JSON successes return the named resource d
 | GET /workspaces | authenticated user | 200 caller’s workspaces |
 | GET /workspaces/:id | membership | 200 workspace |
 | GET /workspaces/:id/members | membership | 200 members |
-| POST /workspaces/:id/invite | Admin, email, optional role default Member | 201 pending invitation for existing or future account |
+| POST /workspaces/:id/invite | Admin, email, optional role default Member | 201 pending invitation for a registered account |
 | GET /invitations | caller’s normalized email | 200 caller’s pending, unexpired invitations |
 | POST /invitations/:id/accept | matching authenticated recipient | 200 membership, atomically marks accepted |
 | DELETE /workspaces/:id/invitations/:invitationId | Admin | 204 revoke pending invitation |
@@ -106,8 +106,8 @@ Foundation and persistence were verified on 2026-12-06. Run the indicated tests 
 - [x] Read project instructions and complete requirements, inspect starter and define implementation contracts.
 - [x] **1 · Environment (§§2, 9–10).** Preserve root startup/build and Vite settings. Add workspaces, ESM Express server, proxy configuration, compatible dependencies, lockfile, native PostgreSQL verification, optional Compose and protected environment configuration. Smoke-test start.sh and both proxies.
 - [x] **2 · Persistence (§4).** Implement all seven Prisma models, enums, keys, indexes and checks. Generate client and commit migrations. Apply migrations to an empty disposable PostgreSQL database and check constraint enforcement.
-- [ ] **3 · Authentication (§§5.1, 7, 11).** Register, login, bcrypt, JWT and public DTOs. Test success responses, invalid credentials, duplicate normalized emails including races, missing/malformed/expired tokens, prohibited role input and hash exclusion.
-- [ ] **4 · Workspaces (§§5.2, 6.2).** Create/list/switch, invite/list/accept/revoke, member listing and Admin management. Verify owner membership, roles in two workspaces, email mismatch, expiry, duplicate acceptance, owner protection and outsider 403s.
+- [x] **3 · Authentication (§§5.1, 7, 11).** Register, login, bcrypt, JWT and public DTOs. Test success responses, invalid credentials, duplicate normalized emails including races, missing/malformed/expired tokens, prohibited role input and hash exclusion.
+- [x] **4 · Workspaces (§§5.2, 6.2).** Create/list/switch, invite/list/accept/revoke, member listing and Admin management. Verify owner membership, roles in two workspaces, email mismatch, expiry, duplicate acceptance, owner protection and outsider 403s.
 - [ ] **5 · Task API (§§5.3–5.4).** Implement every task route and validate details. Assert bare-array list, direct task objects, partial PUT, physical deletion, missing IDs, invalid values and cross-workspace reads/writes.
 - [ ] **6 · Ordering (§§5.5, 6.1).** Implement production locking and position updates on all writers. Exercise same/cross-column insertion at first/middle/last, append, no-op, invalid index, deletion and rollback. Race independent clients moving identical and different tasks in opposite directions, plus creates and deletes. Assert membership of each column, consecutive unique indices and persistence on fresh reads.
 - [ ] **7 · Advanced tasks (§§5.6–5.8).** Verify sanitized rich descriptions, priorities, due dates, null clearing and member-only assignment. Test subtask create/edit/toggle both ways/delete, progress, comment creation/author/time/list, cascade deletion and outsider 403 on every child route.
@@ -126,3 +126,9 @@ Foundation and persistence were verified on 2026-12-06. Run the indicated tests 
 Native PostgreSQL 15.20 was already online. An authenticated query confirmed an empty public schema before migration. Prisma 6.19.3 generated the client, deployed the initial migration and reported an up-to-date schema. The health and database invariant suite passed (7 test-runner entries), as did lint and the production build. Vite reported a 519.80 kB minified entry chunk.
 
 The existing start.sh launched both processes. Direct and Vite-proxied GET /api/health returned HTTP 200, Vite served the frontend entry, and an unauthenticated WebSocket connection through Vite received the expected Unauthorized response. Compose configuration includes persistent storage. Container startup remains unverified because Docker is unavailable in this environment.
+
+### Authentication and workspace verification · 2026-12-06
+
+Registration, login and Socket.io handshake verification share the JWT identity service. The frontend supports sign-in, registration, session restoration, workspace creation/switching, invitation acceptance and Admin membership controls. Invitations target registered accounts and remain available in the recipient’s inbox for seven days. Admins can inspect outgoing invitations using GET /api/workspaces/:id/invitations.
+
+The HTTP integration suite ran against PostgreSQL using unique accounts and cleanup. It verified credentials, expiry, duplicate registration races, safe response fields, workspace scope, owner protection, Admin/Member transitions, concurrent acceptance, invitation expiry/revocation and removal with task unassignment. The full test runner reported 13 passed and zero failed. Lint and production build succeeded. The Vite proxy returned 401 for an anonymous workspace request. Interactive browser verification remains pending.

@@ -1,4 +1,5 @@
-import { configureStore, createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { configureStore, createAsyncThunk, createSlice, createListenerMiddleware } from '@reduxjs/toolkit';
+import { access, authReducer, signedIn, signedOut } from '../features/access/state';
 import axios from 'axios';
 
 export const checkHealth = createAsyncThunk('health/check', async () => {
@@ -14,4 +15,13 @@ const health = createSlice({
     .addCase(checkHealth.fulfilled, state => { state.status = 'online'; })
     .addCase(checkHealth.rejected, state => { state.status = 'unavailable'; })
 });
-export const store = configureStore({ reducer: { health: health.reducer } });
+const listener = createListenerMiddleware();
+listener.startListening({ actionCreator: signedIn, effect: action => { sessionStorage.setItem('kanban.token', action.payload); } });
+listener.startListening({ actionCreator: signedOut, effect: (_action, api) => {
+  sessionStorage.removeItem('kanban.token');
+  api.dispatch(access.util.resetApiState());
+} });
+export const store = configureStore({
+  reducer: { health: health.reducer, auth: authReducer, [access.reducerPath]: access.reducer },
+  middleware: defaults => defaults().prepend(listener.middleware).concat(access.middleware)
+});

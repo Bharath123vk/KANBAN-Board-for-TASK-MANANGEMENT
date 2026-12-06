@@ -1,6 +1,6 @@
 # Kanban workspace
 
-The foundation provides a React service-status page, an Express readiness endpoint and a PostgreSQL schema for the Kanban application. PLAN.md tracks the remaining features.
+The React application supports registration, login, workspace selection, invitations and member administration. PLAN.md tracks the remaining features.
 
 ## Local setup
 
@@ -22,6 +22,24 @@ For native Debian PostgreSQL, install postgresql-15 and postgresql-client-15, th
 | npm run build / npm run preview | Build the frontend / serve the built assets for inspection. |
 | npm test / npm run lint | Run integration checks against the configured database / check source code. |
 
-Run client generation and migrations before starting the app. Open port 5173. Vite proxies /api and /socket.io to the backend. GET /api/health executes a database query and returns 200 with {"status":"ok"} or 503 with {"status":"unavailable"}. The frontend reads this endpoint through Axios and renders the result using Redux Toolkit. Socket.io requires a signed, expiring JWT for an existing user. Authentication routes and workspace rooms are scheduled in PLAN.md.
+Run client generation and migrations before starting the app. Open port 5173. Vite proxies /api and /socket.io to the backend. GET /api/health executes a database query and returns 200 with {"status":"ok"} or 503 with {"status":"unavailable"}. The frontend reads this endpoint through Axios and renders the result using Redux Toolkit. Socket.io requires a signed, expiring JWT for an existing user. The service status screen is available at /health.
 
 The root Vite entry mounts frontend/src. Backend transport and configuration live in backend/src, the schema and versioned SQL in backend/prisma, and the HTTP integration tests in backend/tests. A workspace owns memberships, invitations and ordered tasks. Tasks may have an assignee, subtasks and authored comments. PostgreSQL enforces unique column positions, completion timestamp consistency and one pending invitation per recipient per workspace.
+
+## Authentication and workspace access
+
+Open the app to sign in or create an account. Register with an email and a password of at least eight characters and at most 72 UTF-8 bytes. Email matching is case-insensitive. Registration and login return an eight-hour bearer token and the public user fields id, email and role. Supply the token in the Authorization header using the Bearer scheme. Browser sign-out clears the current tab’s session and workspace cache.
+
+Create a workspace to become its Admin. Use the workspace links to switch between memberships. To invite someone, have them register first, then enter their registered email in the workspace. The recipient can open their workspace page to see the invitation and accept it. Invitations expire after seven days. This flow uses the signed-in inbox and requires no email delivery service. The owner stays an Admin. Other members can be promoted, demoted or removed by a workspace Admin.
+
+| Endpoint | Access and result |
+|---|---|
+| POST /api/auth/register, POST /api/auth/login | Public. Send email and password. Returns {token,user} with 201 for registration or 200 for login. |
+| GET /api/workspaces, POST /api/workspaces | Authenticated. List current memberships or create a workspace with {name}. |
+| GET /api/workspaces/:id, GET /api/workspaces/:id/members | Workspace members. Read workspace details or its membership list. |
+| POST /api/workspaces/:id/invite | Admin. Send {email,role?}. Returns a pending invitation with 201. Default role is Member. |
+| GET /api/invitations, POST /api/invitations/:id/accept | Recipient. List active invitations or accept one. Repeating a successful acceptance returns the existing membership. |
+| GET /api/workspaces/:id/invitations, DELETE /api/workspaces/:id/invitations/:invitationId | Admin. List pending invitations or revoke one. |
+| PATCH /api/workspaces/:id/members/:userId, DELETE /api/workspaces/:id/members/:userId | Admin. Set role using {role} or remove membership and clear workspace task assignments. |
+
+Invalid input returns 400, missing or invalid authentication returns 401, and insufficient workspace access returns 403. Missing resources return 404. Conflicts such as duplicate normalized emails, active invitations or attempts to demote the owner return 409. Workspace authorization reads the current membership in PostgreSQL on each request. Membership and invitation mutations use a workspace row lock to serialize them with permission checks.

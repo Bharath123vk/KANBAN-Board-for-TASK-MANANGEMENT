@@ -1,3 +1,17 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  .access-panel { @apply mx-auto max-w-2xl space-y-6 px-5 py-10 text-slate-900; }
+  .access-panel h1 { @apply text-3xl font-semibold; }
+  .access-panel h2 { @apply text-2xl font-semibold; }
+  .access-panel h3 { @apply mt-4 font-semibold; }
+  .access-panel form { @apply flex flex-wrap items-end gap-3; }
+  .access-panel label { @apply flex flex-col gap-1 text-sm font-medium; }
+  .access-panel input { @apply rounded border border-slate-400 px-3 py-2; }
+  .access-panel button { @apply rounded bg-slate-800 px-3 py-2 text-sm text-white disabled:opacity-60; }
+  .access-panel nav, .access-panel li { @apply my-2 flex flex-wrap items-center gap-3; }
+  .access-panel a { @apply text-blue-800 underline; }
+  .access-panel [role=alert] { @apply text-red-800; }
+}

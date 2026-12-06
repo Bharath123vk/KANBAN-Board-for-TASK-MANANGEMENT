@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
-import jwt from 'jsonwebtoken';
+import { bearer, verifyUser } from './services/auth.js';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { db } from './db/client.js';
@@ -9,11 +9,8 @@ const http = createServer(createApp());
 const io = new Server(http, { cors: { origin: env.CORS_ORIGIN || false } });
 io.use(async (socket, next) => {
   try {
-    const token = socket.handshake.auth.token ?? socket.handshake.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
-    const claims = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
-    if (!claims.exp || typeof claims.sub !== 'string') throw new Error();
-    const user = await db.user.findUnique({ where: { id: claims.sub }, select: { id: true } });
-    if (!user) throw new Error();
+    const token = socket.handshake.auth?.token ?? bearer(socket.handshake.headers.authorization);
+    const user = await verifyUser(db, token);
     socket.data.userId = user.id;
     next();
   } catch {

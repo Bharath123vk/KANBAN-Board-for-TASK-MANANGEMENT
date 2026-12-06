@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { store, checkHealth } from './app/store';
+
+import { SessionPage, WorkspacePage } from './features/access/Pages';
 
 function ServiceStatus() {
   const dispatch = useDispatch();
@@ -16,6 +18,10 @@ function ServiceStatus() {
 
 export default function App() {
   return <Provider store={store}><BrowserRouter><Routes>
-    <Route path="/" element={<ServiceStatus />} />
+    <Route path="/" element={<Navigate to="/workspaces" replace />} />
+    <Route path="/health" element={<ServiceStatus />} />
+    <Route path="/login" element={<SessionPage key="login" mode="login" />} />
+    <Route path="/register" element={<SessionPage key="register" mode="register" />} />
+    <Route path="/workspaces/:id?" element={<WorkspacePage />} />
   </Routes></BrowserRouter></Provider>;
 }
