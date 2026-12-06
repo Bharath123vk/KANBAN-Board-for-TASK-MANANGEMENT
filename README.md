@@ -24,9 +24,3 @@ npm install pkg  # Add new package
 - Make changes to `src/App.jsx` - see updates instantly!
 - Add routes with react-router-dom
 - Make API calls with axios
-
-## Workspace analytics
-
-Open **Analytics** in a workspace to see task counts, overall completion, daily completions and assignment distribution. The dashboard refreshes after workspace task events and checks once per minute for newly overdue tasks.
-
-Authenticated workspace members can call `GET /api/workspaces/:id/analytics` with a Bearer token. The response contains `totalTasks`, `pendingTasks`, `inProgressTasks`, `completedTasks`, `overdueTasks` and `completionPercentage`. The two chart series are `tasksCompletedOverTime` (UTC date and completed count) and `tasksByAssignee` (assigneeId, name and count). Unassigned work uses a null ID. Reopening a task removes its former completion from the history. An empty workspace returns zero metrics and empty series.
